@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Android Game Style - Play-off System</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --gold: #fbbf24;
+            --danger: #ef4444;
+            --bg: #0f172a;
+            --table-color: #312e81; 
+            --table-glow: #4338ca;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at 50% 50%, #1e293b, #0f172a);
+            color: white;
+            margin: 0;
+            padding: 10px 10px 120px 10px;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        .top-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 15px;
+            width: 100%;
+            max-width: 350px;
+        }
+
+        .btn-add { 
+            background: var(--primary); color: white; border: none; padding: 12px 25px; 
+            border-radius: 50px; font-weight: bold; cursor: pointer; font-size: 14px;
+        }
+
+        .btn-shuffle-top {
+            background: #8b5cf6; color: white; border: none; padding: 10px;
+            border-radius: 50px; font-weight: bold; cursor: pointer; font-size: 13px;
+        }
+
+        #players-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .player-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 25px;
+            padding: 15px 10px;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 350px;
+            text-align: center;
+            position: relative;
+            transition: all 0.5s ease;
+        }
+
+        .shuffling { animation: cardShuffle 0.5s ease infinite; }
+        @keyframes cardShuffle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(0.97); }
+        }
+
+        .card-frozen { filter: grayscale(1) opacity(0.2); pointer-events: none; order: 100; }
+        .card-playoff { border: 2px solid var(--danger) !important; box-shadow: 0 0 15px rgba(239, 68, 68, 0.3); order: -1; }
+
+        .card-controls {
+            position: absolute; top: 10px; width: calc(100% - 20px);
+            display: flex; justify-content: space-between; padding: 0 5px;
+        }
+
+        .btn-mini {
+            background: rgba(255,255,255,0.1); border: none; color: white;
+            width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+        }
+
+        .table-3d {
+            height: 100px; width: 80%;
+            background: radial-gradient(circle, var(--table-glow) 0%, var(--table-color) 100%);
+            border: 6px solid #1e293b; border-radius: 50px;
+            margin: 15px auto; 
+            transform: perspective(800px) rotateX(20deg);
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .player-name {
+            background: rgba(255,255,255,0.08); 
+            border: none;
+            border-radius: 10px;
+            color: var(--gold); 
+            text-align: center; 
+            font-size: 18px; 
+            font-weight: bold; 
+            width: 75%;
+            padding: 8px;
+            outline: none;
+            margin-top: 10px;
+        }
+
+        .try-num { color: var(--gold); font-weight: bold; }
+
+        .dice-container { display: flex; gap: 12px; }
+        .dice-hidden { opacity: 0; }
+        .dice { width: 30px; height: 30px; position: relative; transform-style: preserve-3d; transition: transform 0.8s; }
+        .dice div { 
+            position: absolute; width: 30px; height: 30px; background: #fff; 
+            border-radius: 4px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); 
+            padding: 2px; box-sizing: border-box; 
+        }
+        .dot { background: #111; border-radius: 50%; width: 5px; height: 5px; align-self: center; justify-self: center; }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(15px);
+            padding: 10px; border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex; justify-content: space-around; gap: 5px; z-index: 2000;
+        }
+
+        .btn-footer { border: none; padding: 12px 5px; border-radius: 12px; font-weight: bold; cursor: pointer; flex: 1; font-size: 12px; }
+        .btn-playoff-nav { background: var(--danger); color: white; }
+        .btn-round { background: white; color: black; }
+        .btn-stats { background: var(--gold); color: black; }
+
+        .game-actions { margin-top: 10px; height: 45px; display: flex; justify-content: center; align-items: center; }
+        .btn-game { border: none; padding: 10px 18px; border-radius: 10px; font-weight: bold; cursor: pointer; margin: 0 5px; font-size: 13px; }
+        .btn-roll { background: var(--primary); color: white; }
+        .btn-stop { background: var(--danger); color: white; }
+        
+        .finish-label { color: var(--danger); font-weight: 900; letter-spacing: 2px; display: none; font-size: 16px; }
+        .score-display { font-size: 32px; font-weight: 900; margin: 5px 0; }
+
+        #leaderboard {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #1e293b; padding: 25px; border-radius: 24px; z-index: 3000; width: 280px; border: 2px solid var(--gold);
+        }
+
+        .side-1 .dot { grid-area: 2 / 2; }
+        .side-1 { transform: translateZ(15px); }
+        .side-6 { transform: rotateY(180deg) translateZ(15px); }
+        .side-3 { transform: rotateY(90deg) translateZ(15px); }
+        .side-4 { transform: rotateY(-90deg) translateZ(15px); }
+        .side-2 { transform: rotateX(90deg) translateZ(15px); }
+        .side-5 { transform: rotateX(-90deg) translateZ(15px); }
+    </style>
+</head>
+<body>
+
+<div class="top-controls">
+    <button class="btn-shuffle-top" onclick="visualShuffle()">🔀 ԽԱՌՆԵԼ</button>
+    <button class="btn-add" onclick="addPlayer()">+ Ավելացնել Խաղացող</button>
+</div>
+
+<div id="players-list"></div>
+
+<div class="bottom-nav">
+    <button class="btn-footer btn-playoff-nav" onclick="visualPlayoff()">🔥 Play-off</button>
+    <button class="btn-footer btn-round" onclick="resetRound()">🔄 Ռաունդ</button>
+    <button class="btn-footer btn-stats" onclick="toggleLeaderboard()">🏆 Միավոր</button>
+</div>
+
+<div id="leaderboard">
+    <h3 id="lb-title" style="text-align:center; color:var(--gold)">TOP 3</h3>
+    <div id="top-list"></div>
+    <div id="lb-count-box" style="text-align:center; margin-top:10px; font-size:14px;">Խաղացողներ՝ <span id="stat-count" style="color:var(--gold)">0</span></div>
+    <button onclick="toggleLeaderboard()" style="width:100%; margin-top:20px; padding:10px; background:rgba(255,255,255,0.1); color:white; border:none; border-radius:10px;">ՓԱԿԵԼ</button>
+</div>
+
+<script>
+    const playerStats = {};
+    let isPlayoffMode = false;
+    
+    const sounds = {
+        dice: new Audio('https://www.soundjay.com/board-games/sounds/dice-roll-1.mp3'),
+        stop: new Audio('https://www.soundjay.com/buttons/sounds/button-20.mp3'),
+        shuffle: new Audio('https://www.soundjay.com/buttons/sounds/button-50.mp3')
+    };
+
+    function playSound(name) {
+        if (sounds[name]) {
+            sounds[name].currentTime = 0;
+            sounds[name].play().catch(() => {}); 
+        }
+    }
+
+    function getNextId() {
+        let id = 1;
+        while (playerStats[id]) id++;
+        return id;
+    }
+
+    function updateName(id, newName) {
+        if (playerStats[id]) {
+            playerStats[id].name = newName;
+        }
+    }
+
+    function addPlayer() {
+        playSound('stop');
+        const id = getNextId();
+        playerStats[id] = { id, name: `Խաղացող ${id}`, tries: 0, score: 0, isFinished: false, isPlayoff: false };
+
+        const card = document.createElement('div');
+        card.className = 'player-card';
+        card.id = `card-${id}`;
+        card.innerHTML = `
+            <div class="card-controls">
+                <button class="btn-mini" onclick="resetOnePlayer(${id})">♻️</button>
+                <button class="btn-mini" style="color:red" onclick="deletePlayer(${id})">✕</button>
+            </div>
+            <input type="text" class="player-name" value="Խաղացող ${id}" 
+                   oninput="updateName(${id}, this.value)" 
+                   onfocus="this.select()">
+            <div class="table-3d">
+                <div class="dice-container dice-hidden" id="p${id}-container">
+                    <div class="dice" id="p${id}-d1">${getDiceFaces()}</div>
+                    <div class="dice" id="p${id}-d2">${getDiceFaces()}</div>
+                </div>
+            </div>
+            <div class="score-display" id="p${id}-res">0</div>
+            <div class="try-info" id="p${id}-info-box">Մնացած փորձեր՝ <span class="try-num" id="p${id}-tries">3</span></div>
+            <div class="game-actions" id="p${id}-actions">
+                <button class="btn-game btn-roll" id="p${id}-roll" onclick="roll(${id})">Նետել</button>
+                <button class="btn-game btn-stop" id="p${id}-stop" onclick="stop(${id})" disabled>Ստոպ</button>
+                <span class="finish-label" id="p${id}-finish-text">ԱՎԱՐՏ</span>
+            </div>
+        `;
+        document.getElementById('players-list').prepend(card);
+    }
+
+    function deletePlayer(id) {
+        if(document.getElementById(`card-${id}`)) {
+            document.getElementById(`card-${id}`).remove();
+            delete playerStats[id];
+        }
+    }
+
+    function visualShuffle() {
+        playSound('shuffle');
+        const cards = document.querySelectorAll('.player-card');
+        cards.forEach(c => c.classList.add('shuffling'));
+        setTimeout(() => {
+            cards.forEach(c => c.classList.remove('shuffling'));
+            const list = document.getElementById('players-list');
+            const arr = Array.from(list.children);
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                list.appendChild(arr[j]);
+            }
+        }, 1500);
+    }
+
+    function visualPlayoff() {
+        const statsArr = Object.values(playerStats);
+        if (statsArr.length === 0) return;
+        
+        // Մաղման տրամաբանություն. վերցնել միայն նախորդ փուլի հաղթողներին, եթե արդեն playoff է
+        let activeParticipants = isPlayoffMode 
+            ? statsArr.filter(p => p.isPlayoff) 
+            : statsArr;
+
+        const max = Math.max(...activeParticipants.map(p => p.score));
+        if (max === 0) return;
+
+        const winners = activeParticipants.filter(p => p.score === max);
+        
+        // Եթե սովորական խաղ է և հավասար բարձր միավորներ չկան, playoff-ը չի միանում
+        if (!isPlayoffMode && winners.length < 2) return;
+
+        isPlayoffMode = true;
+        window.scrollTo(0, 0); // Խաղը բարձրացնել վերև
+        playSound('shuffle');
+        
+        const allCards = document.querySelectorAll('.player-card');
+        allCards.forEach(c => c.classList.add('shuffling'));
+
+        setTimeout(() => {
+            // Սկզբից բոլորին սառեցնում ենք
+            Object.keys(playerStats).forEach(id => {
+                playerStats[id].isPlayoff = false;
+                const card = document.getElementById(`card-${id}`);
+                if(card) {
+                    card.classList.remove('card-playoff', 'shuffling');
+                    card.classList.add('card-frozen');
+                }
+            });
+
+            // Միայն տվյալ փուլի լավագույններին ենք ակտիվացնում
+            winners.forEach(w => {
+                playerStats[w.id].isPlayoff = true;
+                const card = document.getElementById(`card-${w.id}`);
+                if(card) {
+                    card.classList.remove('card-frozen');
+                    card.classList.add('card-playoff');
+                    resetOnePlayer(w.id);
+                }
+            });
+
+            // Դասավորել ցուցակը. playoff-ի մասնակիցները սկզբում
+            const list = document.getElementById('players-list');
+            const arr = Array.from(list.children);
+            arr.sort((a, b) => {
+                const aID = a.id.replace('card-', '');
+                const bID = b.id.replace('card-', '');
+                const aP = playerStats[aID].isPlayoff ? 0 : 1;
+                const bP = playerStats[bID].isPlayoff ? 0 : 1;
+                return aP - bP;
+            });
+            arr.forEach(c => list.appendChild(c));
+        }, 1500);
+    }
+
+    function roll(id) {
+        const p = playerStats[id];
+        if (!p || p.tries >= 3 || p.isFinished) return;
+        
+        playSound('dice');
+        document.getElementById(`p${id}-container`).classList.remove('dice-hidden');
+        p.tries++;
+        
+        const rBtn = document.getElementById(`p${id}-roll`);
+        const sBtn = document.getElementById(`p${id}-stop`);
+        rBtn.disabled = sBtn.disabled = true;
+
+        let sum = 0;
+        const rots = { 1:[0,0], 2:[-90,0], 3:[0,-90], 4:[0,90], 5:[90,0], 6:[180,0] };
+        for(let i=1; i<=2; i++) {
+            const val = Math.floor(Math.random()*6)+1;
+            sum += val;
+            const dice = document.getElementById(`p${id}-d${i}`);
+            const [x, y] = rots[val];
+            const extra = (Math.floor(Math.random()*4)+3)*360;
+            dice.style.transform = `rotateX(${x + extra}deg) rotateY(${y + extra}deg)`;
+        }
+
+        setTimeout(() => {
+            p.score = sum;
+            document.getElementById(`p${id}-res`).innerText = sum;
+            document.getElementById(`p${id}-tries`).innerText = (3 - p.tries);
+            if (p.tries >= 3) finish(id);
+            else { rBtn.disabled = false; sBtn.disabled = false; }
+        }, 850);
+    }
+
+    function stop(id) { 
+        playSound('stop');
+        finish(id); 
+    }
+
+    function finish(id) {
+        if(!playerStats[id]) return;
+        playerStats[id].isFinished = true;
+        document.getElementById(`p${id}-roll`).style.display = 'none';
+        document.getElementById(`p${id}-stop`).style.display = 'none';
+        document.getElementById(`p${id}-finish-text`).style.display = 'block';
+        document.getElementById(`p${id}-res`).style.color = "#4ade80";
+        document.getElementById(`p${id}-info-box`).style.opacity = "0.5";
+    }
+
+    function resetOnePlayer(id) {
+        if(!playerStats[id]) return;
+        playerStats[id].tries = 0;
+        playerStats[id].score = 0;
+        playerStats[id].isFinished = false;
+        document.getElementById(`p${id}-roll`).style.display = 'inline-block';
+        document.getElementById(`p${id}-stop`).style.display = 'inline-block';
+        document.getElementById(`p${id}-roll`).disabled = false;
+        document.getElementById(`p${id}-stop`).disabled = true;
+        document.getElementById(`p${id}-finish-text`).style.display = 'none';
+        document.getElementById(`p${id}-res`).innerText = "0";
+        document.getElementById(`p${id}-res`).style.color = "white";
+        document.getElementById(`p${id}-tries`).innerText = "3";
+        document.getElementById(`p${id}-info-box`).style.opacity = "1";
+        document.getElementById(`p${id}-container`).classList.add('dice-hidden');
+    }
+
+    function resetRound() {
+        isPlayoffMode = false;
+        Object.keys(playerStats).forEach(id => {
+            playerStats[id].isPlayoff = false;
+            const c = document.getElementById(`card-${id}`);
+            if(c) {
+                c.classList.remove('card-frozen', 'card-playoff');
+                resetOnePlayer(id);
+            }
+        });
+    }
+
+    function toggleLeaderboard() {
+        const lb = document.getElementById('leaderboard');
+        if (lb.style.display === 'block') lb.style.display = 'none';
+        else {
+            let arr = Object.values(playerStats);
+            const title = document.getElementById('lb-title');
+            const countBox = document.getElementById('lb-count-box');
+
+            if (isPlayoffMode) {
+                // Play-off-ի ժամանակ ցույց տալ միայն ակտիվներին
+                arr = arr.filter(p => p.isPlayoff).sort((a,b) => b.score - a.score);
+                title.innerText = "PLAY-OFF ՄԻԱՎՈՐ";
+                countBox.style.display = 'none';
+            } else {
+                arr = arr.sort((a,b) => b.score - a.score).slice(0,3);
+                title.innerText = "TOP 3";
+                countBox.style.display = 'block';
+            }
+
+            let h = "";
+            arr.forEach((p,i) => h += `<div style="display:flex; justify-content:space-between; margin:8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;"><span>${isPlayoffMode ? '' : (i+1)+'. '}${p.name}</span> <b>${p.score}</b></div>`);
+            document.getElementById('top-list').innerHTML = h || "Տվյալներ չկան";
+            document.getElementById('stat-count').innerText = Object.keys(playerStats).length;
+            lb.style.display = 'block';
+        }
+    }
+
+    function getDiceFaces() {
+        return `
+            <div class="side-1"><span class="dot"></span></div>
+            <div class="side-2"><span class="dot" style="grid-area:1/1"></span><span class="dot" style="grid-area:3/3"></span></div>
+            <div class="side-3"><span class="dot" style="grid-area:1/1"></span><span class="dot" style="grid-area:2/2"></span><span class="dot" style="grid-area:3/3"></span></div>
+            <div class="side-4"><span class="dot" style="grid-area:1/1"></span><span class="dot" style="grid-area:1/3"></span><span class="dot" style="grid-area:3/1"></span><span class="dot" style="grid-area:3/3"></span></div>
+            <div class="side-5"><span class="dot" style="grid-area:1/1"></span><span class="dot" style="grid-area:1/3"></span><span class="dot" style="grid-area:2/2"></span><span class="dot" style="grid-area:3/1"></span><span class="dot" style="grid-area:3/3"></span></div>
+            <div class="side-6"><span class="dot" style="grid-area:1/1"></span><span class="dot" style="grid-area:1/3"></span><span class="dot" style="grid-area:2/1"></span><span class="dot" style="grid-area:2/3"></span><span class="dot" style="grid-area:3/1"></span><span class="dot" style="grid-area:3/3"></span></div>
+        `;
+    }
+
+    addPlayer();
+</script>
+</body>
+                                                                                                     </html>
+                                                                                                     
